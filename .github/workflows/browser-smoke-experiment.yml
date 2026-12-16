@@ -1,0 +1,52 @@
+name: Swallow browser smoke experiment
+on:
+  push:
+    branches: [experiment/swallow-browser-smoke-12]
+    paths: [.github/workflows/browser-smoke-experiment.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  real-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49692999928
+          name: swallow-beta-ubuntu-x64-deb
+          path: ${{ runner.temp }}/swallow-candidate
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build exact candidate development extension
+        run: |
+          git diff --exit-code 561e5b266e6b9c9a0ac73aa8b4053b78c878d978 -- apps/extension packages/shared package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc
+          pnpm install --frozen-lockfile
+          pnpm --filter @swallow/extension build
+      - name: Install standard runner dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends xvfb xauth xdotool openbox imagemagick tesseract-ocr tesseract-ocr-jpn python3-pil libwebkit2gtk-4.1-0 libgtk-3-0t64 libayatana-appindicator3-1
+          mkdir "$RUNNER_TEMP/browser-tools"
+          cp scripts/qa/swallow-smoke-browser.mjs "$RUNNER_TEMP/browser-tools/browser.mjs"
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/playwright-chromium"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Native menu positive smoke
+        run: xvfb-run -a -s '-screen 0 1440x900x24' bash scripts/qa/swallow-browser-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: swallow-web-synthetic-evidence
+          path: ${{ runner.temp }}/swallow-web-evidence/
+          if-no-files-found: ignore
+          retention-days: 3
