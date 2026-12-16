@@ -1,0 +1,62 @@
+name: Swallow stock Windows browser diagnostic
+on:
+  push:
+    branches: [experiment/swallow-stock-browser-win-12]
+    paths: [.github/workflows/stock-windows-browser-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  official-dev-extension:
+    runs-on: windows-latest
+    timeout-minutes: 9
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build pinned official development extension
+        run: |
+          git diff --exit-code 561e5b266e6b9c9a0ac73aa8b4053b78c878d978 -- apps/extension packages/shared package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc
+          pnpm install --frozen-lockfile
+          pnpm --filter @swallow/extension build
+      - name: Install fixed Playwright Chromium in disposable runner
+        run: |
+          $tool = Join-Path $env:RUNNER_TEMP 'browser-tools'
+          New-Item -ItemType Directory -Path $tool | Out-Null
+          npm install --prefix $tool --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright installation failed' }
+          & (Join-Path $tool 'node_modules/.bin/playwright.cmd') install --no-shell chromium
+      - name: Start with stock sandbox and observe actual extension identity
+        run: |
+          $script = Join-Path $env:RUNNER_TEMP 'browser-tools/probe.mjs'
+          @'
+          import { chromium } from 'playwright';
+          import path from 'node:path';
+          import { mkdtemp } from 'node:fs/promises';
+          const root = await mkdtemp(path.join(process.env.RUNNER_TEMP,'stock-browser-'));
+          const ext = path.join(process.env.GITHUB_WORKSPACE,'apps/extension/dist');
+          const ctx = await chromium.launchPersistentContext(root,{
+            channel:'chromium', headless:false, chromiumSandbox:true, timeout:20000,
+            args:['--disable-extensions-except='+ext,'--load-extension='+ext],
+          });
+          try {
+            console.log('STOCK_CHROMIUM_LAUNCHED');
+            const page=ctx.pages()[0]??await ctx.newPage();
+            await page.goto('about:blank');
+            const worker=ctx.serviceWorkers()[0]??await ctx.waitForEvent('serviceworker',{timeout:15000});
+            if(worker.url()!=='chrome-extension://fpcegcbemljdnihmoaejmmbpijdffgfn/background.js')
+              throw new Error('Expected official development extension identity not observed');
+            console.log('OFFICIAL_DEV_EXTENSION_LOADED');
+          } finally {
+            await ctx.close();
+          }
+          '@ | Set-Content -LiteralPath $script -Encoding utf8
+          node $script
