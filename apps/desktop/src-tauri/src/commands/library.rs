@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use crate::app::state::AppState;
-use crate::domain::eagle_migration::{self, MigrationPreview, MigrationResult};
 use crate::domain::library::{self, LibraryInfo};
 use crate::domain::settings::SettingsDocument;
 
@@ -72,36 +71,6 @@ pub fn recent_libraries(app: tauri::AppHandle) -> Result<Vec<String>, CommandErr
     Ok(SettingsDocument::load(&settings_path(&app)?)
         .settings
         .recent_libraries)
-}
-
-#[tauri::command]
-pub async fn inspect_eagle_library(source: PathBuf) -> Result<MigrationPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || eagle_migration::inspect(&source))
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub async fn migrate_eagle_library(
-    source: PathBuf,
-    destination_parent: PathBuf,
-    name: String,
-    expected_candidates: usize,
-    expected_skipped: usize,
-) -> Result<MigrationResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        eagle_migration::migrate(
-            &source,
-            &destination_parent,
-            &name,
-            expected_candidates,
-            expected_skipped,
-        )
-    })
-    .await
-    .map_err(|error| error.to_string())?
-    .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

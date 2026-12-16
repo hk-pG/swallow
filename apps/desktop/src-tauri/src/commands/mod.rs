@@ -20,8 +20,6 @@ macro_rules! swallow_invoke_handler {
             $crate::commands::library::open_library,
             $crate::commands::library::restore_library,
             $crate::commands::library::recent_libraries,
-            $crate::commands::library::inspect_eagle_library,
-            $crate::commands::library::migrate_eagle_library,
             $crate::commands::settings::get_settings,
             $crate::commands::settings::update_settings,
             $crate::commands::import::import_assets,

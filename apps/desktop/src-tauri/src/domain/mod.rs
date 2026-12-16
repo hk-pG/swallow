@@ -1,7 +1,6 @@
 pub mod app_info;
 pub mod color_label;
 pub mod diagnostic_text;
-pub mod eagle_migration;
 pub mod folders;
 pub mod import;
 pub mod item;

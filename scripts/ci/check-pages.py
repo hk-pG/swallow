@@ -51,6 +51,10 @@ for link in page.links:
         u = urlsplit(link)
         assert u.scheme == "https" and u.netloc == "github.com", link
         assert u.path == "/hk-pG/swallow" or u.path.startswith("/hk-pG/swallow/"), link
+        repo_doc_prefix = "/hk-pG/swallow/blob/main/"
+        if u.path.startswith(repo_doc_prefix):
+            target = root.parent / u.path.removeprefix(repo_doc_prefix)
+            assert target.is_file(), f"project documentation link has no source file: {link}"
 css = (root / "style.css").read_text(encoding="utf-8")
 assert "@media" in css and "url(" not in css and "@import" not in css
 icon = ET.parse(root / "mark.svg").getroot()

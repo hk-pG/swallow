@@ -3,7 +3,7 @@
 最終更新: 2026-11-13  
 対象: 次の Cursor Project coordinator / Cloud Agent（まっさらな状態で可）
 
-> 画像素材の移行・復元と候補の配布可否を判断するときは [β 受け入れ基準 v1](./beta-acceptance.md) を参照。以下の進捗は上記更新日時点。
+> 画像素材の取り込み・ライブラリの復元と候補の配布可否を判断するときは [β 受け入れ基準 v1](./beta-acceptance.md) を参照。以下の進捗は上記更新日時点。
 
 ## 30 秒でやること
 
@@ -17,18 +17,18 @@
 
 ## 1. プロジェクトの計画
 
-| フェーズ | 内容                                                                                                       | 状態                  |
-| -------- | ---------------------------------------------------------------------------------------------------------- | --------------------- |
-| **α**    | Eagle 代替のデスクトップ最低限（ライブラリ・フォルダ・タグ・ゴミ箱・取り込み・シェル分割・右クリック抑止） | **完了**（main 到達） |
-| **β**    | Eagle 基本機能とのギャップ埋め（P1→P2）                                                                    | **次の本番**          |
-| **後続** | P3・拡張別リポ・対象外                                                                                     | backlog               |
+| フェーズ | 内容                                                                                                               | 状態                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| **α**    | 素材管理に必要なデスクトップの基本機能（ライブラリ・フォルダ・タグ・ゴミ箱・取り込み・シェル分割・右クリック抑止） | **完了**（main 到達） |
+| **β**    | 取り込み・整理・検索・プレビュー・復元の品質確認（P1→P2）                                                          | **次の本番**          |
+| **後続** | P3・拡張別リポ・対象外                                                                                             | backlog               |
 
 ### α で入れる／外す（確定済み）
 
 - 入れた: フォルダ UI、右クリック抑止、App シェル main 取り込み、タグ UI
 - α 当初スコープ外としていた Chrome 拡張は、**同一モノレポ**に `apps/extension` として MVP が入っている（#12 OPEN で追跡）。階層取り込み #34 と設定 #35 は β へ送り、**いずれもクローズ済み**
 
-詳細: [alpha-scope.md](./alpha-scope.md) / [eagle-vs-swallow.md](./eagle-vs-swallow.md) / [roadmap.md](./roadmap.md)
+詳細: [alpha-scope.md](./alpha-scope.md) / [roadmap.md](./roadmap.md)
 
 ### β の優先度（スナップショット。件数は `gh` で再確認）
 
@@ -36,7 +36,7 @@
 - **`milestone:beta` + `P1`（現状）**: 2026-11-13 時点のオープンは **[#12](https://github.com/hk-pG/swallow/issues/12) の 1 件**（拡張 MVP。`gh issue list --milestone beta --label P1 --state open` と `gh issue list --label P1 --state open` のいずれも同じ）。
 - **P1（セキュリティ・バグ）**: [#91](https://github.com/hk-pG/swallow/issues/91)・[#93](https://github.com/hk-pG/swallow/issues/93) は**クローズ済み**（`gh issue view`）。オープンな `bug` + `P1` は 2026-11-13 時点 **0 件**。
 - **P2（beta・次の機能キュー）**: 例 #53 カラーラベル、#77 サイドバー、#78 HIG 探索、#87 トークン、#88 ボタン明示クラス、#89 HIG 試作撤去、#100 Biome Dependabot、#102 Rust 導入ドキュメント、#104 軽い CI パス など（一覧は GitHub）
-- **P3 / backlog**: #57 Eagle 移行、#58 高度プレビュー、#95 署名、ほか（#12 は上記 beta+P1 で追跡）
+- **P3 / backlog**: #58 高度プレビュー、#95 署名、ほか（#12 は上記 beta+P1 で追跡）
 
 マイルストーン: `alpha` | `beta` | `backlog`  
 ラベル: `P1`/`P2`/`P3`、`area:desktop`/`area:extension`/`area:ci`
@@ -113,7 +113,6 @@ gh issue list --repo hk-pG/swallow --milestone backlog --state open
 
 - 各 Issue 本文のチェックリスト
 - ロードマップ: [roadmap.md](./roadmap.md)（ドキュメントもスナップショット。最新は GitHub）
-- Eagle ギャップ: [eagle-vs-swallow.md](./eagle-vs-swallow.md)
 
 ---
 
@@ -125,7 +124,6 @@ gh issue list --repo hk-pG/swallow --milestone backlog --state open
 | 予定・進捗の正本の考え方 | [github-tracking.md](./github-tracking.md)                                                                                            |
 | β Issue 一覧・優先度     | [roadmap.md](./roadmap.md) ＋ GitHub Milestone [`beta`](https://github.com/hk-pG/swallow/milestone/2)                                 |
 | α で何を入れたか         | [alpha-scope.md](./alpha-scope.md)                                                                                                    |
-| Eagle との過不足         | [eagle-vs-swallow.md](./eagle-vs-swallow.md)                                                                                          |
 | 実装の標準ルート         | [`AGENTS.md`](../AGENTS.md)、[`.agents/skills/issue-to-pr/SKILL.md`](../.agents/skills/issue-to-pr/SKILL.md)                          |
 | Issue 作成（例外）       | [`.agents/skills/create-issue/SKILL.md`](../.agents/skills/create-issue/SKILL.md)（「Issue にして」明示時／実装途中で Issue 無し）    |
 | 独立 PR レビュー         | [`.agents/skills/code-review/SKILL.md`](../.agents/skills/code-review/SKILL.md)（実装文脈なし・Standards/Spec 二軸）                  |
