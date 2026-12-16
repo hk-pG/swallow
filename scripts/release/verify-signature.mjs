@@ -100,6 +100,9 @@ function verifyMac(file, teamId, run) {
 
 const signatureQuery = [
   "$ErrorActionPreference = 'Stop'",
+  // Do not let a PowerShell 7 caller's inherited module path select its assemblies.
+  '$env:PSModulePath = "$PSHOME\\Modules"',
+  'Import-Module "$PSHOME\\Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1"',
   "$sig = Get-AuthenticodeSignature -LiteralPath $env:SWALLOW_VERIFY_FILE",
   "$digest = $null",
   "if ($null -ne $sig.SignerCertificate) {",

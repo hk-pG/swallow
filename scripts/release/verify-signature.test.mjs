@@ -198,7 +198,12 @@ test("CLI rejects a native unsigned fixture, or rejects an unsupported host", (t
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          "$ErrorActionPreference = 'Stop'; (Get-AuthenticodeSignature -LiteralPath $env:SWALLOW_VERIFY_FIXTURE).Status.ToString()",
+          [
+            "$ErrorActionPreference = 'Stop'",
+            '$env:PSModulePath = "$PSHOME\\Modules"',
+            'Import-Module "$PSHOME\\Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1"',
+            "(Get-AuthenticodeSignature -LiteralPath $env:SWALLOW_VERIFY_FIXTURE).Status.ToString()",
+          ].join("; "),
         ],
         {
           encoding: "utf8",
