@@ -1,0 +1,216 @@
+name: Swallow Windows real browser capture
+on:
+  push:
+    branches: [experiment/swallow-windows-capture-12]
+    paths: [.github/workflows/windows-capture-experiment.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  positive-capture:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49692999928
+          name: swallow-beta-windows-x64-nsis
+          path: ${{ runner.temp }}/candidate
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build source-matched official development extension
+        run: |
+          git diff --exit-code 561e5b266e6b9c9a0ac73aa8b4053b78c878d978 -- apps/extension packages/shared package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc
+          if ($LASTEXITCODE -ne 0) { throw 'Extension source mismatch' }
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Locked dependency installation failed' }
+          pnpm --filter @swallow/extension build
+      - name: Install standard sandboxed Playwright Chromium
+        run: |
+          $tool = Join-Path $env:RUNNER_TEMP 'browser-tools'
+          New-Item -ItemType Directory -Path $tool | Out-Null
+          npm install --prefix $tool --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright installation failed' }
+          & (Join-Path $tool 'node_modules/.bin/playwright.cmd') install --no-shell chromium
+      - name: Positive capture through native controls only
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
+          $tool = Join-Path $env:RUNNER_TEMP 'browser-tools'
+          $lab = Join-Path $env:RUNNER_TEMP ('swallow-capture-' + [guid]::NewGuid())
+          $install = Join-Path $lab 'install'
+          $library = Join-Path $lab 'library'
+          $settings = Join-Path $env:APPDATA 'dev.swallow.app'
+          $env:QA_LAB = $lab
+          $env:QA_BROWSER_PROFILE = Join-Path $lab 'chromium'
+          $app = $null
+          $browser = $null
+          $createdSettings = $false
+          $stage = 'candidate_provenance'
+          function Pass([string]$name) { Write-Host "PASS $name" }
+          $root = [Windows.Automation.AutomationElement]::RootElement
+          $scope = [Windows.Automation.TreeScope]::Descendants
+          function UiName([string]$name) {
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)
+          }
+          $probe = Join-Path $tool 'capture.mjs'
+          @'
+          import { chromium } from 'playwright';
+          import { createServer } from 'node:http';
+          import { readFile, writeFile } from 'node:fs/promises';
+          import { setTimeout as sleep } from 'node:timers/promises';
+          import path from 'node:path';
+          const {QA_LAB:lab, QA_BROWSER_PROFILE:profile, GITHUB_WORKSPACE:repo}=process.env;
+          const png=await readFile(path.join(lab,'fixture.png'));
+          const server=createServer((req,res)=>{
+            if(req.url==='/fixture.png'){res.setHeader('Content-Type','image/png');return res.end(png)}
+            if(req.url==='/page.html'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Swallow Windows QA fixture</title><img src="/fixture.png" alt="qa synthetic png">')}
+            res.writeHead(404).end();
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const pageUrl=`http://127.0.0.1:${server.address().port}/page.html`;
+          let ctx;
+          try {
+            const ext=path.join(repo,'apps/extension/dist');
+            ctx=await chromium.launchPersistentContext(profile,{
+              channel:'chromium', headless:false, chromiumSandbox:true, timeout:20000,
+              args:['--disable-extensions-except='+ext,'--load-extension='+ext],
+            });
+            const worker=ctx.serviceWorkers()[0]??await ctx.waitForEvent('serviceworker',{timeout:15000});
+            if(worker.url()!=='chrome-extension://fpcegcbemljdnihmoaejmmbpijdffgfn/background.js')
+              throw new Error('Official extension identity not seen');
+            await writeFile(path.join(lab,'browser.ready'),'official-extension','utf8');
+            const page=ctx.pages()[0]??await ctx.newPage();
+            await page.goto(pageUrl);
+            const img=page.getByRole('img',{name:'qa synthetic png'});
+            await img.waitFor({state:'visible'});
+            if(!await img.evaluate(i=>i.complete&&i.naturalWidth===32))throw new Error('Fixture not decoded');
+            await page.bringToFront();
+            await img.click({button:'right'});
+            await writeFile(path.join(lab,'menu.ready'),pageUrl,'utf8');
+            await sleep(90000);
+          } finally {
+            await ctx?.close();
+            server.close();
+          }
+          '@ | Set-Content -LiteralPath $probe -Encoding utf8
+          try {
+            New-Item -ItemType Directory -Path (Join-Path $library 'images') -Force | Out-Null
+            $bundle = Join-Path $env:RUNNER_TEMP 'candidate'
+            $manifest = Get-Content -LiteralPath (Join-Path $bundle 'CANDIDATE.txt')
+            if($manifest[0] -cne 'head: 561e5b266e6b9c9a0ac73aa8b4053b78c878d978' -or $manifest[1] -cne 'base: 04af8cbf9730a6ff2e35b75c3d9c989eba635fb1'){ throw 'Candidate manifest mismatch' }
+            $package = Join-Path $bundle 'Swallow_0.1.0_x64-setup.exe'
+            $hash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+            if(-not ($manifest[2] -cmatch ('^' + $hash + ' [ *]\./Swallow_0\.1\.0_x64-setup\.exe$'))){ throw 'Installer checksum mismatch' }
+            Pass $stage
+            $stage = 'install_and_true_app_window'
+            if(Test-Path -LiteralPath $settings){ throw 'Disposable runner already contains Swallow settings; will not touch' }
+            New-Item -ItemType Directory -Path $settings | Out-Null
+            $createdSettings = $true
+            '{"name":"Swallow QA","version":1,"folders":[]}' | Set-Content (Join-Path $library 'metadata.json') -Encoding ascii
+            '{"tags":[],"groups":[]}' | Set-Content (Join-Path $library 'tags.json') -Encoding ascii
+            '{"folders":[]}' | Set-Content (Join-Path $library 'smart-folders.json') -Encoding ascii
+            @{version=1;appearance=@{};behavior=@{};shortcuts=@{};recentLibraries=@($library)} | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $settings 'settings.json') -Encoding ascii
+            $bitmap = [Drawing.Bitmap]::new(32,32)
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
+            $graphics.Clear([Drawing.Color]::Teal)
+            $graphics.FillEllipse([Drawing.Brushes]::Yellow,8,8,16,16)
+            $bitmap.Save((Join-Path $lab 'fixture.png'),[Drawing.Imaging.ImageFormat]::Png)
+            $graphics.Dispose(); $bitmap.Dispose()
+            $installed = Start-Process -FilePath $package -ArgumentList "/S /D=$install" -Wait -PassThru
+            if($installed.ExitCode -ne 0){ throw "Installer exited $($installed.ExitCode)" }
+            $app = Start-Process -FilePath (Join-Path $install 'swallow.exe') -PassThru
+            for($i=0; $i -lt 30; $i++){
+              $app.Refresh()
+              if($app.HasExited){ throw "App exited $($app.ExitCode)" }
+              if($app.MainWindowHandle -ne [IntPtr]::Zero -and $app.MainWindowTitle -eq 'Swallow'){break}
+              Start-Sleep -Seconds 1
+            }
+            if($app.MainWindowHandle -eq [IntPtr]::Zero -or $app.MainWindowTitle -ne 'Swallow'){throw 'Native Swallow app window inaccessible'}
+            Pass $stage
+            $stage = 'library_visible'
+            $main = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $libraryUi = $null
+            for($i=0; $i -lt 25; $i++){
+              $libraryUi = $main.FindFirst($scope,(UiName 'Swallow QA'))
+              if($null -ne $libraryUi -and -not $libraryUi.Current.IsOffscreen){break}
+              Start-Sleep -Seconds 1
+            }
+            if($null -eq $libraryUi -or $libraryUi.Current.IsOffscreen){throw 'Synthetic library name not found as visible through Swallow UI Automation'}
+            Pass $stage
+            $stage = 'official_browser_and_context_menu'
+            $browser = Start-Process -FilePath node -ArgumentList ('"' + $probe + '"') -PassThru -RedirectStandardOutput (Join-Path $lab 'browser.stdout') -RedirectStandardError (Join-Path $lab 'browser.stderr')
+            $mark = Join-Path $lab 'menu.ready'
+            for($i=0; $i -lt 45 -and -not (Test-Path -LiteralPath $mark); $i++){
+              $browser.Refresh()
+              if($browser.HasExited){break}
+              Start-Sleep -Seconds 1
+            }
+            if(Test-Path -LiteralPath (Join-Path $lab 'browser.ready')) { Pass 'browser_and_exact_extension_identity' }
+            if(-not (Test-Path -LiteralPath $mark)){ Get-Content (Join-Path $lab 'browser.stderr') -ErrorAction SilentlyContinue; throw 'Browser did not reach actual fixture context menu' }
+            $page = (Get-Content -LiteralPath $mark -Raw).Trim()
+            $menuType = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::MenuItem)
+            $match = [Windows.Automation.AndCondition]::new((UiName 'Swallow に保存'), $menuType)
+            $entries = @()
+            for($i=0; $i -lt 12; $i++){
+              $chromeIds = @((Get-CimInstance Win32_Process -Filter "Name='chrome.exe'") | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:QA_BROWSER_PROFILE) } | ForEach-Object { [int]$_.ProcessId })
+              $entries = @(
+                foreach($win in $root.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)){
+                  try {
+                    if($win.Current.ProcessId -in $chromeIds){
+                      foreach($m in $win.FindAll($scope,$match)){
+                        if($m.Current.IsEnabled -and -not $m.Current.IsOffscreen){ $m }
+                      }
+                    }
+                  } catch [Windows.Automation.ElementNotAvailableException] { }
+                }
+              )
+              if($entries.Count -gt 0){break}
+              Start-Sleep -Milliseconds 500
+            }
+            if($entries.Count -ne 1){throw "Exact enabled native Chromium menu item not unique ($($entries.Count)); no click"}
+            $invoker = $null
+            if(-not $entries[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$invoker)){ throw 'Native menu item has no UI Automation InvokePattern; no click' }
+            $invoker.Invoke()
+            Pass $stage
+            $stage = 'captured_asset_sha_page_url_root'
+            $assets = @()
+            for($i=0; $i -lt 20; $i++){
+              $assets = @(Get-ChildItem (Join-Path $library 'images') -Recurse -File -Filter 'metadata.json')
+              if($assets.Count -gt 0){break}
+              Start-Sleep -Seconds 1
+            }
+            if($assets.Count -ne 1){throw "Expected exactly one captured item, found $($assets.Count)"}
+            $metadata = Get-Content -LiteralPath $assets[0].FullName -Raw | ConvertFrom-Json
+            if($metadata.url -cne $page -or $null -eq $metadata.folders -or @($metadata.folders).Count -ne 0) { throw 'Captured metadata URL or root folder mismatch' }
+            $source = (Get-FileHash -LiteralPath (Join-Path $lab 'fixture.png') -Algorithm SHA256).Hash
+            $originals = @(Get-ChildItem -LiteralPath $assets[0].DirectoryName -File -Filter '*.png' | Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ceq $source })
+            if($originals.Count -eq 0){ throw 'Original PNG with matching file digest missing' }
+            Write-Host "Verified source PAGE URL $page and PNG digest $source with empty folder membership."
+            Pass $stage
+          } catch {
+            Write-Host "STOPPED $stage : $($_.Exception.Message)"
+            throw
+          } finally {
+            if($null -ne $browser -and -not $browser.HasExited){ Stop-Process -Id $browser.Id -ErrorAction SilentlyContinue }
+            if($null -ne $app -and -not $app.HasExited){
+              if($app.CloseMainWindow()){ $null=$app.WaitForExit(5000) }
+              if(-not $app.HasExited){ Stop-Process -Id $app.Id -ErrorAction SilentlyContinue }
+            }
+            $uninstall = Join-Path $install 'uninstall.exe'
+            if(Test-Path -LiteralPath $uninstall){ Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait }
+            if($createdSettings -and (Test-Path -LiteralPath $settings)){ Remove-Item -LiteralPath $settings -Recurse -Force }
+            Write-Host 'NOT_CHECKED restart/offline-popup/physical device'
+          }
