@@ -4,7 +4,7 @@ A material management application. It consists of a Tauri 2 + React + TypeScript
 
 ## Project site
 
-Planned Japanese project site (not yet published): `https://hk-pg.github.io/swallow/`.
+[Japanese project site](https://hk-pg.github.io/swallow/).
 
 [GitHub Pages setup and local preview](docs/pages.md).
 
