@@ -1,0 +1,118 @@
+name: Swallow native smoke experiment
+on:
+  push:
+    branches: [experiment/swallow-native-smoke-220]
+    paths: [.github/workflows/native-smoke-experiment.yml]
+permissions:
+  actions: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: swallow-beta-macos-arm64-dmg
+          - os: windows-latest
+            artifact: swallow-beta-windows-x64-nsis
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49692999928
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify source and installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/candidate"
+          test "$(sed -n '1p' CANDIDATE.txt | tr -d '\r')" = "head: 561e5b266e6b9c9a0ac73aa8b4053b78c878d978"
+          test "$(sed -n '2p' CANDIDATE.txt | tr -d '\r')" = "base: 04af8cbf9730a6ff2e35b75c3d9c989eba635fb1"
+          if command -v sha256sum >/dev/null; then
+            tail -n +3 CANDIDATE.txt | tr -d '\r' | sha256sum -c -
+          else
+            tail -n +3 CANDIDATE.txt | tr -d '\r' | shasum -a 256 -c -
+          fi
+      - name: macOS runner bundle and window
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/swallow.XXXXXXXX")"
+          mkdir "$work/mnt"
+          pid=
+          cleanup() {
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
+            hdiutil detach "$work/mnt" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          hdiutil attach "$RUNNER_TEMP/candidate/Swallow_0.1.0_aarch64.dmg" -readonly -nobrowse -mountpoint "$work/mnt"
+          ditto "$work/mnt/Swallow.app" "$work/Swallow.app"
+          hdiutil detach "$work/mnt"
+          cat > "$work/window.swift" <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let pid = Int(CommandLine.arguments[1])!
+          for _ in 0..<30 {
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+            if windows.contains(where: { w in
+              guard (w[kCGWindowOwnerPID as String] as? Int) == pid,
+                    (w[kCGWindowLayer as String] as? Int) == 0,
+                    let b = w[kCGWindowBounds as String] as? [String: Double] else { return false }
+              return (b["Width"] ?? 0) >= 600 && (b["Height"] ?? 0) >= 400
+            }) { print("Native on-screen window enumerated"); exit(0) }
+            Thread.sleep(forTimeInterval: 1)
+          }
+          fputs("No matching on-screen window on hosted runner\n", stderr); exit(1)
+          SWIFT
+          swiftc "$work/window.swift" -o "$work/window-check"
+          echo 'DMG mounted read-only and app copied; running normal LaunchServices open without trust changes.'
+          open -n "$work/Swallow.app"
+          name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$work/Swallow.app/Contents/Info.plist")"
+          bin="$work/Swallow.app/Contents/MacOS/$name"
+          test -x "$bin"
+          for attempt in {1..15}; do
+            pid="$(ps -axo pid=,comm= | awk -v exe="$bin" 'index($0, exe) {print $1; exit}')"
+            test -z "$pid" || break
+            sleep 1
+          done
+          test -n "$pid"
+          kill -0 "$pid"
+          "$work/window-check" "$pid"
+          kill -0 "$pid"
+      - name: Windows runner install and window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:RUNNER_TEMP ('swallow-' + [guid]::NewGuid())
+          $installer = Join-Path $env:RUNNER_TEMP 'candidate/Swallow_0.1.0_x64-setup.exe'
+          $proc = $null
+          try {
+            $result = Start-Process -FilePath $installer -ArgumentList "/S /D=$target" -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "Installer returned $($result.ExitCode)" }
+            $app = Join-Path $target 'swallow.exe'
+            if (!(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Installed Swallow executable missing in runner temp' }
+            $proc = Start-Process -FilePath $app -PassThru
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              $proc.Refresh()
+              if ($proc.HasExited) { throw "Swallow exited early: $($proc.ExitCode)" }
+              if ($proc.MainWindowHandle -ne [IntPtr]::Zero -and $proc.MainWindowTitle -eq 'Swallow') { break }
+              Start-Sleep -Seconds 1
+            }
+            if ($proc.MainWindowHandle -eq [IntPtr]::Zero -or $proc.MainWindowTitle -ne 'Swallow') { throw 'No matching top-level window on hosted runner' }
+            Write-Host 'Native top-level Swallow window enumerated'
+          } finally {
+            if ($null -ne $proc -and !$proc.HasExited) {
+              if ($proc.CloseMainWindow()) { $null = $proc.WaitForExit(5000) }
+              if (!$proc.HasExited) { Stop-Process -Id $proc.Id }
+            }
+            $uninstall = Join-Path $target 'uninstall.exe'
+            if (Test-Path -LiteralPath $uninstall -PathType Leaf) {
+              $result = Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait -PassThru
+              if ($result.ExitCode -ne 0) { throw "Uninstaller returned $($result.ExitCode)" }
+            }
+          }
