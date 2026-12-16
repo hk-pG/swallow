@@ -1,5 +1,6 @@
 import { ImportReportBanner } from "../../features/import";
 import { LibraryToolbar, MainItemView } from "../../features/items";
+import { EagleMigration } from "../../features/library";
 import type { AppSessionBrowser } from "../session/useAppSessionBrowser";
 import type { AppSessionLibrary } from "../session/useAppSessionLibrary";
 import type { AppSessionWorkspace } from "../session/useAppSessionWorkspace";
@@ -46,6 +47,7 @@ export function AppLayoutMain({
         onPickAndImport={() => void assetImport.pickAndImport()}
         onPickFoldersAndImport={() => void assetImport.pickFoldersAndImport()}
       />
+      <EagleMigration onOpen={(path) => void librarySession.openPath(path)} />
       {librarySession.error && (
         <div className="error" role="alert">
           {librarySession.error}
@@ -59,6 +61,8 @@ export function AppLayoutMain({
       <MainItemView
         libraryPath={libraryPath}
         itemCount={items.length}
+        skippedCount={library.skippedCount}
+        onReload={library.invalidate}
         visibleItems={itemBrowser.visibleItems}
         itemViewMode={appearance.itemView.itemViewMode}
         selection={itemBrowser.selection}

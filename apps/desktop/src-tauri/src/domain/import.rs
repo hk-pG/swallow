@@ -94,11 +94,20 @@ pub fn import_files(library: &Path, paths: &[PathBuf]) -> Result<ImportReport, I
     let images_dir = images_dir(library)?;
     let now = now_millis();
     let mut report = ImportReport::default();
-    let mut hierarchy = FolderHierarchy::load(library)?;
+    // Keep invalid-library validation before any file writes.
+    FolderHierarchy::load(library)?;
     for path in paths {
         match fs::metadata(path) {
             Ok(meta) if meta.is_dir() => {
-                import_dropped_directory(&mut hierarchy, &images_dir, path, now, &mut report)?;
+                if let Err(err) =
+                    import_dropped_directory(library, &images_dir, path, now, &mut report)
+                {
+                    report.failed.push(ImportFailure::new(
+                        path,
+                        ImportFailureReason::Io,
+                        err.to_string(),
+                    ));
+                }
             }
             Ok(meta) if meta.is_file() => match import_one(&images_dir, path, now, None) {
                 Ok(item) => report.imported.push(item),
@@ -112,12 +121,11 @@ pub fn import_files(library: &Path, paths: &[PathBuf]) -> Result<ImportReport, I
             Err(err) => report.failed.push(ImportFailure::io(path, &err)),
         }
     }
-    hierarchy.save_if_dirty()?;
     Ok(report)
 }
 
 fn import_dropped_directory(
-    hierarchy: &mut FolderHierarchy,
+    library: &Path,
     images_dir: &Path,
     dir: &Path,
     now: i64,
@@ -133,27 +141,32 @@ fn import_dropped_directory(
                 format!("invalid directory name: {}", dir.display()),
             ))
         })?;
+    let entries = fs::read_dir(dir)?;
+    let mut hierarchy = FolderHierarchy::load(library)?;
     let folder_id = hierarchy.ensure_child(None, name)?;
-    import_directory_contents(
-        hierarchy,
-        images_dir,
-        dir,
-        Some(folder_id.as_str()),
-        now,
-        report,
-    )?;
+    let mut files = Vec::new();
+    collect_directory_files(&mut hierarchy, dir, entries, &folder_id, &mut files, report);
+
+    // A folder may safely be left empty, but a committed asset must never refer
+    // to a newly generated folder ID that failed to reach disk.
+    hierarchy.save_if_dirty()?;
+    for (path, folder_id) in files {
+        match import_one(images_dir, &path, now, Some(&folder_id)) {
+            Ok(item) => report.imported.push(item),
+            Err(failure) => report.failed.push(failure),
+        }
+    }
     Ok(())
 }
 
-fn import_directory_contents(
+fn collect_directory_files(
     hierarchy: &mut FolderHierarchy,
-    images_dir: &Path,
     dir: &Path,
-    folder_id: Option<&str>,
-    now: i64,
+    entries: fs::ReadDir,
+    folder_id: &str,
+    files: &mut Vec<(PathBuf, String)>,
     report: &mut ImportReport,
-) -> Result<(), ImportError> {
-    let entries = fs::read_dir(dir).map_err(ImportError::from)?;
+) {
     for entry in entries {
         let entry = match entry {
             Ok(entry) => entry,
@@ -187,15 +200,17 @@ fn import_directory_contents(
                 ));
                 continue;
             };
-            match hierarchy.ensure_child(folder_id, name) {
-                Ok(child_id) => import_directory_contents(
-                    hierarchy,
-                    images_dir,
-                    &path,
-                    Some(child_id.as_str()),
-                    now,
-                    report,
-                )?,
+            let children = match fs::read_dir(&path) {
+                Ok(entries) => entries,
+                Err(err) => {
+                    report.failed.push(ImportFailure::io(&path, &err));
+                    continue;
+                }
+            };
+            match hierarchy.ensure_child(Some(folder_id), name) {
+                Ok(child_id) => {
+                    collect_directory_files(hierarchy, &path, children, &child_id, files, report)
+                }
                 Err(err) => report.failed.push(ImportFailure::new(
                     &path,
                     ImportFailureReason::Io,
@@ -212,12 +227,8 @@ fn import_directory_contents(
             ));
             continue;
         }
-        match import_one(images_dir, &path, now, folder_id) {
-            Ok(item) => report.imported.push(item),
-            Err(failure) => report.failed.push(failure),
-        }
+        files.push((path, folder_id.to_owned()));
     }
-    Ok(())
 }
 
 /// Stores `asset.bytes` as a new item. `name` must already be a valid file stem.
@@ -579,6 +590,78 @@ mod tests {
             .unwrap();
         assert_eq!(cover.folders, vec![folders[0].id.clone()]);
         assert_eq!(cat.folders, vec![cats_id]);
+    }
+
+    #[test]
+    fn hierarchy_write_failure_leaves_only_independent_asset_and_can_retry() {
+        let library = library();
+        let input = tempfile::tempdir().unwrap();
+        let root = input.path().join("dropped");
+        let sub = root.join("nested");
+        fs::create_dir_all(&sub).unwrap();
+        let nested = sub.join("inside.png");
+        let independent = input.path().join("outside.png");
+        let unsupported = sub.join("unsupported.txt");
+        let original = png(2, 3);
+        fs::write(&nested, &original).unwrap();
+        fs::write(&independent, &original).unwrap();
+        fs::write(&unsupported, b"unsupported").unwrap();
+
+        let path = library.path();
+        let metadata = path.join("metadata.json");
+        let metadata_before = fs::read(&metadata).unwrap();
+        // Fail the atomic writer without relying on chmod or the runner's uid.
+        let obstruction = metadata.with_extension("json.tmp");
+        fs::create_dir(&obstruction).unwrap();
+
+        let failed = import_files(path, &[root.clone(), independent.clone()]).unwrap();
+        assert_eq!(failed.imported.len(), 1);
+        assert_eq!(failed.imported[0].name, "outside");
+        assert!(failed.imported[0].folders.is_empty());
+        assert_eq!(failed.failed.len(), 1);
+        assert_eq!(failed.failed[0].path, root.to_string_lossy());
+        assert_eq!(failed.failed[0].reason, ImportFailureReason::Io);
+        assert_eq!(fs::read(&metadata).unwrap(), metadata_before);
+        assert_eq!(fs::read_dir(path.join(IMAGES_DIR)).unwrap().count(), 1);
+        assert_eq!(fs::read(&nested).unwrap(), original);
+
+        fs::remove_dir(obstruction).unwrap();
+        let retried = import_files(path, &[root]).unwrap();
+        assert_eq!(retried.imported.len(), 1);
+        assert_eq!(retried.imported[0].name, "inside");
+        assert_eq!(retried.failed.len(), 1);
+        assert_eq!(
+            retried.failed[0].reason,
+            ImportFailureReason::UnsupportedExtension
+        );
+        let folders = crate::domain::folders::list(path).unwrap();
+        assert_eq!(folders[0].name, "dropped");
+        assert_eq!(folders[0].children[0].name, "nested");
+        assert_eq!(
+            retried.imported[0].folders,
+            [folders[0].children[0].id.clone()]
+        );
+        assert_eq!(crate::domain::item::read_items(path).unwrap().len(), 2);
+        assert_eq!(fs::read(&nested).unwrap(), original);
+        assert_eq!(fs::read(&independent).unwrap(), original);
+    }
+
+    #[test]
+    fn unchanged_hierarchy_can_use_existing_folder_without_rewriting_metadata() {
+        let library = library();
+        let input = tempfile::tempdir().unwrap();
+        let dir = input.path().join("existing");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("page.png"), png(2, 3)).unwrap();
+        let path = library.path();
+        let existing = crate::domain::folders::create(path, None, "existing").unwrap();
+        fs::create_dir(path.join("metadata.json.tmp")).unwrap();
+
+        let report = import_files(path, &[dir]).unwrap();
+        assert!(report.failed.is_empty());
+        assert_eq!(report.imported.len(), 1);
+        assert_eq!(report.imported[0].folders, [existing.id]);
+        assert_eq!(crate::domain::folders::list(path).unwrap().len(), 1);
     }
 
     #[test]

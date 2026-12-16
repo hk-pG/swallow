@@ -1,0 +1,95 @@
+name: Beta candidate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    # Opt in explicitly: ordinary PRs and PRs from forks do not create candidates.
+    if: github.event.pull_request.head.repo.full_name == github.repository && endsWith(github.head_ref, '-beta-candidate')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: ubuntu-x64-deb
+            target: x86_64-unknown-linux-gnu
+            bundle: deb
+            pattern: "*.deb"
+          - os: macos-latest
+            name: macos-arm64-dmg
+            target: aarch64-apple-darwin
+            bundle: dmg
+            pattern: "*.dmg"
+          - os: windows-latest
+            name: windows-x64-nsis
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            pattern: "*-setup.exe"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libayatana-appindicator3-dev libgtk-3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add "${{ matrix.target }}"
+      - run: pnpm install --frozen-lockfile
+      - name: Build installer
+        run: pnpm --filter @swallow/desktop tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - name: Record source and installer checksums
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BUNDLE_DIR: target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}
+          INSTALLER_PATTERN: ${{ matrix.pattern }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          cd "$BUNDLE_DIR"
+          installers=()
+          while IFS= read -r -d '' installer; do
+            installers+=("$installer")
+          done < <(find . -maxdepth 1 -type f -name "$INSTALLER_PATTERN" -print0)
+          if [ "${#installers[@]}" -eq 0 ]; then
+            echo "No installer matched: $INSTALLER_PATTERN" >&2
+            exit 1
+          fi
+          {
+            printf 'head: %s\nbase: %s\n' "$CANDIDATE_SHA" "$BASE_SHA"
+            if command -v sha256sum >/dev/null; then
+              sha256sum "${installers[@]}"
+            else
+              shasum -a 256 "${installers[@]}"
+            fi
+          } > CANDIDATE.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swallow-beta-${{ matrix.name }}
+          path: |
+            target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/${{ matrix.pattern }}
+            target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/CANDIDATE.txt
+          if-no-files-found: error
+          retention-days: 7

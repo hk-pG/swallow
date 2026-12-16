@@ -37,6 +37,10 @@ docker compose run --rm build pnpm bundle:linux  # deb / rpm / AppImage
 
 VS Code and Cursor Dev Containers use the same image (`.devcontainer/devcontainer.json`).
 
+## Eagle library migration (beta)
+
+Use **Eagle から移行…** to inspect a local copy of an Eagle library and copy supported items to a new Swallow library. This does not write to Eagle or merge into existing libraries. See the [migration scope and recovery steps](docs/eagle-migration.md).
+
 ## Local HTTP API (extension integration)
 
 While the desktop app is running, it serves an API for the extension on `127.0.0.1:41600`. Paths and types are defined in `packages/shared/src/api.ts`.
