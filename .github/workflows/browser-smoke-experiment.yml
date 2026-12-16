@@ -41,6 +41,7 @@ jobs:
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/playwright-chromium"
           echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+      # Bounded second run: fixture activation uses ordinary settings restore.
       - name: Native menu positive smoke
         run: xvfb-run -a -s '-screen 0 1440x900x24' bash scripts/qa/swallow-browser-smoke.sh
       - uses: actions/upload-artifact@v7

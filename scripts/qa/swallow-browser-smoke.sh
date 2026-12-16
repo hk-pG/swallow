@@ -52,37 +52,24 @@ locate_label() {
   tesseract "$file" stdout -l jpn+eng --psm 11 tsv 2>/dev/null |
     python3 "$GITHUB_WORKSPACE/scripts/qa/swallow-smoke-ocr.py" "$label"
 }
-open_library() {
-  local w coords x y
-  w="$(wait_window '^Swallow$')" || return 1
-  test -n "$w" || return 1
-  xdotool windowactivate --sync "$w"
-  sleep 2
-  snap library-entry
-  coords="$(locate_label "$out/library-entry.png" 'ライブラリを開く')" || return 1
-  read -r x y <<<"$coords"
-  xdotool mousemove "$x" "$y" click 1
-  w="$(wait_window '^ライブラリを開く$')" || return 1
-  test -n "$w" || return 1
-  xdotool windowactivate --sync "$w" key ctrl+l
-  sleep 1
-  xdotool type --clearmodifiers "$lab/library/"
-  xdotool key Return
-  sleep 2
-  snap library-picker
-  # Stock GTK chooser sometimes needs a second Return after path navigation.
-  if xdotool search --onlyvisible --name '^ライブラリを開く$' >/dev/null; then
-    xdotool key Return
-    sleep 2
-  fi
-  ! xdotool search --onlyvisible --name '^ライブラリを開く$' >/dev/null
-}
+# Synthetic setup uses the native app's ordinary version-1 recent-library restore.
+mkdir -p "$XDG_CONFIG_HOME/dev.swallow.app"
+python3 - <<'PY'
+import json, os
+from pathlib import Path
+p = Path(os.environ["XDG_CONFIG_HOME"]) / "dev.swallow.app" / "settings.json"
+p.write_text(json.dumps({"version":1,"appearance":{},"behavior":{},"shortcuts":{},"recentLibraries":[os.environ["LAB"]+"/library"]}))
+PY
 "$lab/app/usr/bin/swallow" >"$out/app.log" 2>&1 & app=$!
 w="$(wait_window '^Swallow$')" || blocked app_launch 'No visible Swallow window'
 test -n "$w" || blocked app_launch 'No visible Swallow window'
 stage app_launch PASS 'Native window seen from extracted candidate'
-open_library || blocked library_open 'Could not identify/open stock GTK synthetic library picker'
-stage library_open PASS 'Native chooser submitted; selected library to be confirmed by nonempty import'
+xdotool windowactivate --sync "$w"
+sleep 2
+snap library-entry
+convert "$out/library-entry.png" -crop '300x210+0+0' +repage -resize 300% "$out/library-heading.png"
+tesseract "$out/library-heading.png" stdout -l eng --psm 11 2>/dev/null | grep -Fx 'Swallow QA' >/dev/null || blocked library_open 'Synthetic library name not visible after native settings restore'
+stage library_open PASS 'Synthetic library name visible in real desktop sidebar after normal settings restore'
 node "$RUNNER_TEMP/browser-tools/browser.mjs" >"$out/browser.log" 2>&1 & browser=$!
 for i in $(seq 1 30); do
   test ! -s "$lab/browser-ready" || break
@@ -110,9 +97,10 @@ read -r x y <<<"$coords"
 xdotool mousemove "$x" "$y" click 3
 sleep 1
 snap browser-menu
-coords="$(locate_label "$out/browser-menu.png" 'Swallow に保存')" || blocked menu_capture 'Native menu label not uniquely identified; not clicked'
+convert "$out/browser-menu.png" -resize 200% "$out/browser-menu-ocr.png"
+coords="$(locate_label "$out/browser-menu-ocr.png" 'Swallow に保存')" || blocked menu_capture 'Native menu label not uniquely identified; not clicked'
 read -r x y <<<"$coords"
-xdotool mousemove "$x" "$y" click 1
+xdotool mousemove "$((x/2))" "$((y/2))" click 1
 stage menu_capture PASS 'Clicked matching native menu label (verify resulting asset separately)'
 for i in $(seq 1 30); do
   if find "$lab/library/images" -type f -name metadata.json | grep -q .; then break; fi
