@@ -1,6 +1,6 @@
 # Swallow デスクトップ UI 指針（サイドバー）
 
-Swallow 独自のルール。Eagle 比較（`docs/eagle-vs-swallow.md`）とは別に、実装の判断基準として使う。
+Swallow のデスクトップ UI を設計・実装するときの判断基準。
 
 ## スペーシング（8px ベース）
 

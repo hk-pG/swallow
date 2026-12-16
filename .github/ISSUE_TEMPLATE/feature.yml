@@ -34,7 +34,7 @@ body:
     id: motivation
     attributes:
       label: なぜ欲しいか（任意）
-      description: 背景・困っていること・Eagle とのギャップなど。空でよい。
+      description: 素材管理のどの作業で困っているかなど。空でよい。
       placeholder: |
         例: サムネだけでは細部が分からず、毎回外部ビューアを開いている。
 

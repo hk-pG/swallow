@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Eagle 代替の素材管理アプリ。Tauri 2（Rust）+ React + TypeScript のデスクトップアプリと Chrome 拡張の pnpm モノレポ。
+手元のコンテンツをライブラリで整理する素材管理アプリ。Tauri 2（Rust）+ React + TypeScript のデスクトップアプリと Chrome 拡張の pnpm モノレポ。
 
 ## 長期の予定・進捗
 

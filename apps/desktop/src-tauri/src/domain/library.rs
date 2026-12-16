@@ -207,6 +207,59 @@ mod tests {
     }
 
     #[test]
+    fn opens_existing_version_one_library_copy_without_upgrading_it() {
+        use crate::domain::{item, tags};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Restore");
+        let asset = "images/ExistingItem.info";
+        fs::create_dir_all(path.join(asset)).unwrap();
+        // Write a saved v1 snapshot rather than using the current writers.
+        let files: [(&str, &[u8]); 5] = [
+            (
+                METADATA_FILE,
+                br#"{"name":"Saved Library","version":1,"folders":[
+                    {"id":"ref","name":"Reference","children":[]}
+                ]}"#,
+            ),
+            (TAGS_FILE, br#"{"tags":["Color"],"groups":[]}"#),
+            (SMART_FOLDERS_FILE, br#"{"folders":[]}"#),
+            (
+                "images/ExistingItem.info/metadata.json",
+                br#"{"id":"ExistingItem","name":"Shape","ext":"svg","size":6,
+                    "width":null,"height":null,"tags":["Color"],"folders":["ref"],
+                    "annotation":"Original note","star":4,"colorLabel":null,
+                    "url":"https://example.test/reference","createdAt":10,
+                    "modifiedAt":20,"isDeleted":false}"#,
+            ),
+            ("images/ExistingItem.info/Shape.svg", b"<svg/>"),
+        ];
+        for (file, content) in files {
+            fs::write(path.join(file), content).unwrap();
+        }
+
+        assert_eq!(open(&path).unwrap().name, "Saved Library");
+        let report = item::read_items_report(&path).unwrap();
+        assert_eq!(report.skipped_count, 0);
+        let [item] = report.items.as_slice() else {
+            panic!("expected one asset in the saved library");
+        };
+        assert_eq!(item.folders, ["ref"]);
+        assert_eq!(item.tags, ["Color"]);
+        assert_eq!(tags::load(&path).unwrap().tags, item.tags);
+        assert_eq!(item.annotation, "Original note");
+        assert_eq!(item.star, 4);
+        assert_eq!(item.url.as_deref(), Some("https://example.test/reference"));
+        assert_eq!(
+            fs::read(item::item_file(&path.join(asset), item).unwrap()).unwrap(),
+            b"<svg/>"
+        );
+        for (file, content) in files {
+            assert_eq!(fs::read(path.join(file)).unwrap(), content, "{file}");
+        }
+    }
+
+    #[test]
     fn open_rejects_plain_dir() {
         let dir = tempfile::tempdir().unwrap();
         assert!(matches!(

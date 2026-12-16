@@ -1,6 +1,6 @@
 # Swallow
 
-A material management application. It consists of a Tauri 2 + React + TypeScript desktop app and a Chrome extension.
+A desktop app for organizing images and other assets in local libraries. It consists of a Tauri 2 + React + TypeScript desktop app and a Chrome extension.
 
 ## Project site
 
@@ -43,9 +43,11 @@ docker compose run --rm build pnpm bundle:linux  # deb / rpm / AppImage
 
 VS Code and Cursor Dev Containers use the same image (`.devcontainer/devcontainer.json`).
 
-## Eagle library migration (beta)
+## Using a Swallow library
 
-Use **Eagle から移行…** to inspect a local copy of an Eagle library and copy supported items to a new Swallow library. This does not write to Eagle or merge into existing libraries. See the [migration scope and recovery steps](docs/eagle-migration.md).
+Create or open a Swallow library, then select files or drag files and folders into the desktop window. Swallow copies supported files, preserves the folder hierarchy when you drop a folder, and leaves the originals in place. Use tags and folders to organize the copies. Import accepts individual assets and folders, not other applications’ library formats or catalogs.
+
+To back up an existing Swallow library, close the app and copy the entire library folder. To restore the backup, copy it to a separate path and open that copy in Swallow. See the [backup and restore check (A6)](docs/beta-acceptance.md).
 
 ## Local HTTP API (extension integration)
 

@@ -2,7 +2,7 @@
 
 更新日: 2026-10-18  
 入口・着手手順: [HANDOFF.md](./HANDOFF.md)  
-根拠の詳細: [eagle-vs-swallow.md](./eagle-vs-swallow.md) / [alpha-scope.md](./alpha-scope.md) / [github-tracking.md](./github-tracking.md)
+根拠の詳細: [alpha-scope.md](./alpha-scope.md) / [github-tracking.md](./github-tracking.md)
 
 優先度: **P1** = beta 前半 / **P2** = beta 後半 / **P3** = 後続。
 
@@ -16,14 +16,14 @@ gh issue list --milestone beta --label P1 --state open
 
 ## 優先度順一覧
 
-| 優先度 | Issue                                                                                                 | 一言                                                                                        |
-| ------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| P1     | [#34](https://github.com/hk-pG/swallow/issues/34)                                                     | フォルダ階層ごとの取り込み                                                                  |
-| P1     | [#35](https://github.com/hk-pG/swallow/issues/35)                                                     | 設定ファイル拡張                                                                            |
-| P1     | [#49](https://github.com/hk-pG/swallow/issues/49)                                                     | スマートフォルダ（保存済み検索）                                                            |
-| P1     | [#50](https://github.com/hk-pG/swallow/issues/50)                                                     | クイックルック / 原寸プレビュー                                                             |
-| P2     | [#51](https://github.com/hk-pG/swallow/issues/51)–[#56](https://github.com/hk-pG/swallow/issues/56)   | 高度検索・お気に入りビュー・カラーラベル・独自コンテキストメニュー・リスト/ズーム・タグ磨き |
-| P3     | [#57](https://github.com/hk-pG/swallow/issues/57) / [#58](https://github.com/hk-pG/swallow/issues/58) | Eagle 移行インポート / 高度プレビュー                                                       |
+| 優先度 | Issue                                                                                               | 一言                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| P1     | [#34](https://github.com/hk-pG/swallow/issues/34)                                                   | フォルダ階層ごとの取り込み                                                                  |
+| P1     | [#35](https://github.com/hk-pG/swallow/issues/35)                                                   | 設定ファイル拡張                                                                            |
+| P1     | [#49](https://github.com/hk-pG/swallow/issues/49)                                                   | スマートフォルダ（保存済み検索）                                                            |
+| P1     | [#50](https://github.com/hk-pG/swallow/issues/50)                                                   | クイックルック / 原寸プレビュー                                                             |
+| P2     | [#51](https://github.com/hk-pG/swallow/issues/51)–[#56](https://github.com/hk-pG/swallow/issues/56) | 高度検索・お気に入りビュー・カラーラベル・独自コンテキストメニュー・リスト/ズーム・タグ磨き |
+| P3     | [#58](https://github.com/hk-pG/swallow/issues/58)                                                   | 高度プレビュー                                                                              |
 
 ## α 済み（再 Issue なし）
 
