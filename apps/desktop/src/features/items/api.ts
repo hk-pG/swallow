@@ -1,9 +1,9 @@
-import type { ItemId, ItemMetadata, ItemMetadataPatch } from "@swallow/shared";
+import type { ItemId, ItemListReport, ItemMetadata, ItemMetadataPatch } from "@swallow/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export function listItems(libraryPath: string): Promise<ItemMetadata[]> {
-  return invoke<ItemMetadata[]>("list_items", { libraryPath });
+export function listItems(libraryPath: string): Promise<ItemListReport> {
+  return invoke<ItemListReport>("list_items", { libraryPath });
 }
 
 export function getItem(libraryPath: string, id: ItemId): Promise<ItemMetadata> {

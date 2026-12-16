@@ -59,6 +59,8 @@ export function AppLayoutMain({
       <MainItemView
         libraryPath={libraryPath}
         itemCount={items.length}
+        skippedCount={library.skippedCount}
+        onReload={library.invalidate}
         visibleItems={itemBrowser.visibleItems}
         itemViewMode={appearance.itemView.itemViewMode}
         selection={itemBrowser.selection}

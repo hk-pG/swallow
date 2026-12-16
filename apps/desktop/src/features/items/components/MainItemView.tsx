@@ -21,6 +21,8 @@ export function resolveMainEmptyState(
 interface MainItemViewProps extends ItemViewContextHandlers {
   libraryPath: string | null;
   itemCount: number;
+  skippedCount: number;
+  onReload: () => void;
   visibleItems: ItemMetadata[];
   itemViewMode: ItemViewMode;
   selection: Selection;
@@ -35,7 +37,25 @@ interface MainItemViewProps extends ItemViewContextHandlers {
   onOpenRecent: (path: string) => void;
 }
 
-export function MainItemView({
+export function MainItemView(props: MainItemViewProps) {
+  const { skippedCount, itemCount, onReload } = props;
+  return (
+    <>
+      {skippedCount > 0 && (
+        <div className="error" role="alert">
+          素材 {skippedCount} 件のメタデータを読み込めず、一覧に表示していません。
+          「設定」→「開発者」で診断ログを確認できます。{" "}
+          <button type="button" className="text-button link" onClick={onReload}>
+            一覧を再読み込み
+          </button>
+        </div>
+      )}
+      {(skippedCount === 0 || itemCount > 0) && <ItemContent {...props} />}
+    </>
+  );
+}
+
+function ItemContent({
   libraryPath,
   itemCount,
   visibleItems,

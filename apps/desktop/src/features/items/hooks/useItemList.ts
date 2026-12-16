@@ -1,10 +1,10 @@
-import type { ItemId, ItemMetadata, ItemMetadataPatch } from "@swallow/shared";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ItemId, ItemListReport, ItemMetadataPatch, LibraryInfo } from "@swallow/shared";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useLatest } from "../../../shared/useLatest";
 import { listItems, onItemImported, updateItem, updateItems } from "../api";
 import { createItemReload } from "../lib/itemReload";
 
-export interface ItemList {
-  items: ItemMetadata[];
+export interface ItemList extends ItemListReport {
   /** Reload the grid. Call after any operation that changes items; do not pass operation details. */
   invalidate: () => Promise<void>;
   saveItem: (id: ItemId, patch: ItemMetadataPatch) => Promise<void>;
@@ -15,15 +15,19 @@ export interface ItemList {
  * Library item list and its single reload entry point.
  * Import, trash, tags, folders, and inspector save all call `invalidate` without teaching this module why.
  */
-export function useItemList(libraryPath: string | null): ItemList {
-  const [items, setItems] = useState<ItemMetadata[]>([]);
+export function useItemList(library: LibraryInfo | null): ItemList {
+  const libraryPath = library?.path ?? null;
+  const activeLibrary = useLatest(library);
+  const [report, setReport] = useState<ItemListReport>({ items: [], skippedCount: 0 });
   const reload = useMemo(() => createItemReload(listItems), []);
 
   const invalidate = useCallback(async () => {
-    await reload(libraryPath, setItems);
-  }, [libraryPath, reload]);
+    // An edit or import may finish after its library was closed or reopened.
+    if (library !== activeLibrary.current) return;
+    await reload(library, setReport);
+  }, [library, activeLibrary, reload]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void invalidate();
   }, [invalidate]);
 
@@ -53,5 +57,5 @@ export function useItemList(libraryPath: string | null): ItemList {
     [libraryPath, invalidate],
   );
 
-  return { items, invalidate, saveItem, saveItems };
+  return { ...report, invalidate, saveItem, saveItems };
 }

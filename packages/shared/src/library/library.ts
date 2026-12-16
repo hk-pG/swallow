@@ -30,6 +30,12 @@ export interface ItemMetadata {
   isDeleted: boolean;
 }
 
+export interface ItemListReport {
+  items: ItemMetadata[];
+  /** Item directories whose metadata could not be read, not missing media files. */
+  skippedCount: number;
+}
+
 /** Editable fields of `ItemMetadata` for the `update_item` command. An empty `url` clears it. */
 export interface ItemMetadataPatch {
   name?: string;

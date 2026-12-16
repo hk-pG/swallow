@@ -7,7 +7,7 @@ export function useAppSessionLibrary() {
   const appearance = useAppearanceSettings();
   const { libraryPath } = session;
   const contentStyle = itemThumbContentStyle(appearance.itemView.thumbnailSizeIndex);
-  const { items, invalidate, saveItem, saveItems } = useItemList(libraryPath);
+  const { items, skippedCount, invalidate, saveItem, saveItems } = useItemList(session.library);
   const disabled = session.library === null;
 
   return {
@@ -16,6 +16,7 @@ export function useAppSessionLibrary() {
     libraryPath,
     contentStyle,
     items,
+    skippedCount,
     invalidate,
     saveItem,
     saveItems,
