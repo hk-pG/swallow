@@ -38,7 +38,7 @@ Eagle 基準: 一般に知られるデスクトップ版の「基本機能」（
 | ブラウザ拡張（Web から保存）                   | あり                           | `apps/extension`（MV3。画像の右クリック「Swallow に保存」・ポップアップ。`POST /api/items` でデスクトップへ送信）。#12 OPEN（受け入れの正本）。Chrome Web Store 未公開                      | 部分           |
 | 拡張連携用ローカル API                         | 拡張向け受信（未確認）         | `127.0.0.1:41600` のループバック API（`GET /api/app/info`・`POST /api/items`）。Origin は公式拡張 ID の完全一致のみ許可（`infra/http_api.rs`）。#92 OPEN（拡張 ID ピン留めの Issue 追跡用） | 充足           |
 | ユーザー設定の永続化                           | あり（範囲は未確認）           | バージョン付き `settings.json`（`recentLibraries`・外観: テーマ・配色・一覧モード・サムネ段階）（#35）                                                                                      | 充足           |
-| Eagle ライブラリ移行インポート                 | 自形式                         | 実装なし（#57 は削除済み Issue。設計メモは [importers.md](./importers.md)・[HANDOFF.md](./HANDOFF.md)）                                                                                     | 不足           |
+| Eagle ライブラリ移行インポート                 | 自形式                         | 新規ライブラリへの読み取り専用コピー（#210、[対応範囲・手順](./eagle-migration.md)）。既存ライブラリへの追記・完全互換は非対応                                                              | 部分           |
 | 動画・フォント等の高度プレビュー               | あり（範囲は未確認）           | Quick Look で動画・フォント（#58、PR #167）。上記以外の形式はプレビュー対象外                                                                                                               | 部分           |
 | クラウド同期                                   | あり（未確認）                 | なし（[roadmap.md](./roadmap.md) で対象外）                                                                                                                                                 | 不足（対象外） |
 | App シェル分割                                 | —                              | #44 / #47 で main 取り込み済み                                                                                                                                                              | Swallowのみ    |
@@ -62,7 +62,7 @@ Eagle 基準: 一般に知られるデスクトップ版の「基本機能」（
 | 部分 | Quick Look           | PDF 等は `packages/shared/src/preview/previewKind.ts` でプレビュー対象外                                   |
 | 部分 | キーボード           | ショートカットのユーザー設定 UI なし                                                                       |
 | 部分 | Chrome 拡張          | MVP は `apps/extension` にあるが #12 OPEN（ストア配布・受け入れのクローズは別）。HTTP 側の残追跡: #92 OPEN |
-| 不足 | Eagle ライブラリ移行 | インポートコードなし（#57 削除済み Issue。[importers.md](./importers.md)・[HANDOFF.md](./HANDOFF.md)）     |
+| 部分 | Eagle ライブラリ移行 | 対応範囲を限定したコピー移行（[eagle-migration.md](./eagle-migration.md)）。属性によっては手動確認が必要   |
 | 不足 | クラウド同期         | 実装なし（[roadmap.md](./roadmap.md)）                                                                     |
 
 α 到達済みの骨格: [alpha-scope.md](./alpha-scope.md)、[#45](https://github.com/hk-pG/swallow/issues/45)。β で main に入った代表: #34–#35、#49–#56、#58／#167、#164–#165、#176（計測）、#184–#185、テーマ PR #169–#172、診断ログ #187–#189／#183。
