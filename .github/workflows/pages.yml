@@ -1,0 +1,71 @@
+name: Swallow Pages
+on:
+  pull_request:
+    branches: [main]
+    paths: ["site/**", "scripts/ci/check-pages.py", ".github/workflows/pages.yml"]
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/ci/check-pages.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/check-pages.py
+
+  source:
+    if: github.repository == 'hk-pG/swallow' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - name: Check already configured Pages source
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if build_type=$(gh api repos/"$GITHUB_REPOSITORY"/pages --jq '.build_type' 2>/dev/null) && [ "$build_type" = workflow ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Pages deployment skipped. If not enabled, select GitHub Actions under Settings → Pages, then run this workflow from main."
+          fi
+
+  deploy:
+    if: needs.source.outputs.enabled == 'true'
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: swallow-github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -2,6 +2,10 @@
 
 A material management application. It consists of a Tauri 2 + React + TypeScript desktop app and a Chrome extension.
 
+## Project site
+
+[Japanese project site source and Pages setup](docs/pages.md).
+
 ## Layout
 
 | Path                      | Description                                                 |

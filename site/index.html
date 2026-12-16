@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Swallow は画像素材を手元で整理するデスクトップアプリです。フォルダ・タグで整理し、必要なときにすぐ見つけられます。" />
+    <meta name="theme-color" content="#101414" />
+    <title>Swallow | 手元で使う画像素材ライブラリ</title>
+    <link rel="icon" type="image/svg+xml" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">本文へ移動</a>
+    <header class="top frame">
+      <a class="brand" href="./" aria-label="Swallow トップ"><img src="./mark.svg" width="29" height="29" alt="" />Swallow</a>
+      <nav aria-label="主なメニュー"><a href="#features">できること</a><a href="#try">試し方</a><a href="https://github.com/hk-pG/swallow">GitHub ↗</a></nav>
+    </header>
+    <main id="main">
+      <section class="hero frame" aria-labelledby="title">
+        <div class="eyebrow"><span></span> デスクトップアプリ <b>/</b> β候補</div>
+        <h1 id="title">画像素材を、<br />手元で整理する。</h1>
+        <p class="lead">収集したイラストや資料を、フォルダとタグで整理。ローカルのライブラリから、使いたい素材を見つけるデスクトップアプリです。</p>
+        <div class="actions"><a class="button primary" href="#try">試し方を見る <span aria-hidden="true">↓</span></a><a class="button secondary" href="https://github.com/hk-pG/swallow">ソースを見る <span aria-hidden="true">↗</span></a></div>
+        <figure class="preview">
+          <div class="app" aria-hidden="true">
+            <div class="appbar"><span class="window-tools"><i></i><i></i><i></i></span><b>Swallow</b><span class="appstate">LIBRARY / 01</span></div>
+            <div class="workspace">
+              <div class="sidebar"><span>素材ライブラリ</span><b>▦　全アイテム</b><i>☆　お気に入り</i><small>フォルダ</small><i>▱　配色メモ</i><i>▱　風景資料</i><i>▱　立体習作</i></div>
+              <div class="library"><div class="searchbox"><span>⌕　名前・タグ・注釈で検索</span><i>▦　☷</i></div><div class="tiles">
+                <div><i class="art a"></i><span>配色メモ</span></div><div><i class="art b"></i><span>夜の山並み</span></div><div><i class="art c"></i><span>立体習作</span></div><div><i class="art d"></i><span>輪郭の練習</span></div><div><i class="art e"></i><span>光のメモ</span></div><div><i class="art f"></i><span>図形のスケッチ</span></div>
+              </div></div>
+              <div class="inspector"><i class="art a"></i><b>配色メモ</b><small>タグ</small><span>色見本</span><span>資料</span></div>
+            </div>
+          </div>
+          <figcaption><span>01 / LIBRARY VIEW</span><span>素材の整理画面イメージ（合成サンプル）</span></figcaption>
+        </figure>
+      </section>
+      <section id="features" class="features frame" aria-labelledby="features-title">
+        <p class="index">01 / NOTES</p><h2 id="features-title">整理して、見つけて、使う。</h2>
+        <div class="feature-grid">
+          <article><span class="feature-number">01　ORGANIZE</span><h3>フォルダとタグで整理</h3><p>テーマや用途ごとに分類。ライブラリの名前・タグ・注釈などから、必要な素材を探せます。</p></article>
+          <article><span class="feature-number">02　PREVIEW</span><h3>一覧とプレビューで確認</h3><p>サムネイルで見比べ、気になる画像をクイックルックで開けます。</p></article>
+          <article><span class="feature-number">03　MIGRATE</span><h3>Eagle からコピーして試す</h3><p>対応する画像・タグ・フォルダなどを新規ライブラリへコピー。Eagle の原本を書き換えず、対象と除外理由を事前に確認できます。</p></article>
+        </div>
+      </section>
+      <section id="try" class="try frame" aria-labelledby="try-title">
+        <div><p class="index">02 / GET STARTED</p><h2 id="try-title">試すなら、<br />まずはコピーで。</h2></div>
+        <div><p>Swallow は開発中です。β候補の確認には、新規ライブラリまたは試験用コピーを使ってください。署名・公証済みの正式版をこのページから配布しているわけではありません。</p>
+          <ul class="links"><li><a href="https://github.com/hk-pG/swallow/blob/main/docs/beta-acceptance.md">β候補の試し方・確認項目 <span>↗</span></a></li><li><a href="https://github.com/hk-pG/swallow/blob/main/docs/eagle-migration.md">Eagle の対応範囲と移行手順 <span>↗</span></a></li><li><a href="https://github.com/hk-pG/swallow/actions/workflows/beta-candidate.yml">GitHub Actions の候補ビルド <span>↗</span></a></li></ul>
+          <p class="small-note">Actions の成果物は、対象ビルドで作成された場合に限り取得できます。ダウンロードには GitHub へのサインインが必要で、成果物は生成から7日で失効します。</p>
+        </div>
+      </section>
+    </main>
+    <footer class="footer frame"><a class="brand" href="./"><img src="./mark.svg" width="23" height="23" alt="" />Swallow</a><p>MIT License · <a href="https://github.com/hk-pG/swallow">hk-pG/swallow</a></p></footer>
+  </body>
+</html>
