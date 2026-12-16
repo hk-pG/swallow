@@ -1,0 +1,56 @@
+name: Swallow stock browser diagnostic
+on:
+  push:
+    branches: [experiment/swallow-stock-browser-12]
+    paths: [.github/workflows/stock-browser-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  official-dev-extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build pinned official development extension
+        run: |
+          git diff --exit-code 561e5b266e6b9c9a0ac73aa8b4053b78c878d978 -- apps/extension packages/shared package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc
+          pnpm install --frozen-lockfile
+          pnpm --filter @swallow/extension build
+      - name: Install Chromium in a disposable runner
+        run: |
+          mkdir "$RUNNER_TEMP/browser-tools"
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      - name: Load official extension with stock sandbox
+        run: |
+          cat > "$RUNNER_TEMP/browser-tools/probe.mjs" <<'JS'
+          import { chromium } from 'playwright';
+          import path from 'node:path';
+          import { mkdtemp } from 'node:fs/promises';
+          const root = await mkdtemp(path.join(process.env.RUNNER_TEMP, 'stock-browser-'));
+          const ext = path.join(process.env.GITHUB_WORKSPACE, 'apps/extension/dist');
+          const ctx = await chromium.launchPersistentContext(root, {
+            channel:'chromium', headless:false, chromiumSandbox:true, timeout:20000,
+            args:['--disable-extensions-except='+ext,'--load-extension='+ext],
+          });
+          try {
+            console.log('STOCK_CHROMIUM_LAUNCHED');
+            const page = ctx.pages()[0] ?? await ctx.newPage();
+            await page.goto('about:blank');
+            const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker', { timeout:15000 });
+            if (worker.url() !== 'chrome-extension://fpcegcbemljdnihmoaejmmbpijdffgfn/background.js')
+              throw new Error('Expected official development extension identity not observed');
+            console.log('OFFICIAL_DEV_EXTENSION_LOADED');
+          } finally {
+            await ctx.close();
+          }
+          JS
+          xvfb-run -a node "$RUNNER_TEMP/browser-tools/probe.mjs"
