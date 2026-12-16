@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { verifyArtifact } from "./verify-signature.mjs";
@@ -164,6 +164,8 @@ test("CLI rejects a native unsigned fixture, or rejects an unsupported host", (t
       mkdirSync(source);
       writeFileSync(join(source, "README.txt"), bytes);
     }
+    // Add-Type treats the output path as a wildcard; only the verifier uses a literal path.
+    const compiled = join(dirname(file), "unsigned-fixture.exe");
     const fixture = windows
       ? spawnSync(
           powershell,
@@ -175,7 +177,7 @@ test("CLI rejects a native unsigned fixture, or rejects an unsupported host", (t
           ],
           {
             encoding: "utf8",
-            env: { ...process.env, SWALLOW_VERIFY_FIXTURE: file },
+            env: { ...process.env, SWALLOW_VERIFY_FIXTURE: compiled },
             timeout: 30_000,
           },
         )
@@ -184,6 +186,7 @@ test("CLI rejects a native unsigned fixture, or rejects an unsupported host", (t
           timeout: 30_000,
         });
     assert.equal(fixture.status, 0, fixture.stderr);
+    if (windows) renameSync(compiled, file);
     digest = createHash("sha256").update(readFileSync(file)).digest("hex");
   }
   const script = fileURLToPath(new URL("./verify-signature.mjs", import.meta.url));
