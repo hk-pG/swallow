@@ -109,7 +109,11 @@ test("Windows requires an embedded valid timestamped signature with the pinned c
   const run = (patch) => (_command, args, options) => {
     assert.equal(options.SWALLOW_VERIFY_FILE, file);
     assert.ok(args.includes("-NoProfile"));
-    assert.ok(!args.includes(file), "user path is never part of PowerShell source");
+    const code = Buffer.from(args[args.indexOf("-EncodedCommand") + 1], "base64").toString(
+      "utf16le",
+    );
+    assert.match(code, /Get-AuthenticodeSignature -LiteralPath \$env:SWALLOW_VERIFY_FILE/);
+    assert.ok(!code.includes(file), "user path is never part of PowerShell source");
     return JSON.stringify({ ...evidence, ...patch });
   };
   const args = ["windows", file, checksum, signer];
@@ -186,7 +190,25 @@ test("CLI rejects a native unsigned fixture, or rejects an unsupported host", (t
           timeout: 30_000,
         });
     assert.equal(fixture.status, 0, fixture.stderr);
-    if (windows) renameSync(compiled, file);
+    if (windows) {
+      renameSync(compiled, file);
+      const probe = spawnSync(
+        powershell,
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$ErrorActionPreference = 'Stop'; (Get-AuthenticodeSignature -LiteralPath $env:SWALLOW_VERIFY_FIXTURE).Status.ToString()",
+        ],
+        {
+          encoding: "utf8",
+          env: { ...process.env, SWALLOW_VERIFY_FIXTURE: file },
+          timeout: 30_000,
+        },
+      );
+      assert.equal(probe.status, 0, probe.stderr);
+      assert.equal(probe.stdout.trim(), "NotSigned");
+    }
     digest = createHash("sha256").update(readFileSync(file)).digest("hex");
   }
   const script = fileURLToPath(new URL("./verify-signature.mjs", import.meta.url));

@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 const sha256Pattern = /^[a-f0-9]{64}$/i;
 const teamPattern = /^[A-Z0-9]{10}$/;
 
-function runNative(command, args, extraEnv = {}) {
+function runNative(command, args, extraEnv = {}, includeStderr = true) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C", ...extraEnv },
@@ -23,7 +23,7 @@ function runNative(command, args, extraEnv = {}) {
         : `OS の検証ツールを実行できません: ${basename(command)}`,
     );
   }
-  return result.stdout + result.stderr;
+  return includeStderr ? result.stdout + result.stderr : result.stdout;
 }
 
 async function sha256(file) {
@@ -121,9 +121,18 @@ function verifyWindows(file, expectedCert, run) {
     "powershell.exe",
   );
   const data = JSON.parse(
-    run(powershell, ["-NoProfile", "-NonInteractive", "-Command", signatureQuery], {
-      SWALLOW_VERIFY_FILE: file,
-    }),
+    run(
+      powershell,
+      // Windows PowerShell expects UTF-16LE for a multi-line -EncodedCommand.
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(signatureQuery, "utf16le").toString("base64"),
+      ],
+      { SWALLOW_VERIFY_FILE: file },
+      false,
+    ),
   );
   if (
     data.status !== "Valid" ||
