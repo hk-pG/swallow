@@ -1,16 +1,17 @@
 use std::path::PathBuf;
 
-use crate::domain::item::{self, ItemError, ItemMetadata, ItemMetadataPatch};
+use crate::domain::item::{self, ItemError, ItemListReport, ItemMetadata, ItemMetadataPatch};
 use crate::domain::reveal;
 
 use super::error::CommandError;
 
 #[tauri::command]
-pub async fn list_items(library_path: PathBuf) -> Result<Vec<ItemMetadata>, CommandError> {
-    let items = tauri::async_runtime::spawn_blocking(move || item::read_items(&library_path))
-        .await?
-        .map_err(ItemError::from)?;
-    Ok(items)
+pub async fn list_items(library_path: PathBuf) -> Result<ItemListReport, CommandError> {
+    let report =
+        tauri::async_runtime::spawn_blocking(move || item::read_items_report(&library_path))
+            .await?
+            .map_err(ItemError::from)?;
+    Ok(report)
 }
 
 #[tauri::command]

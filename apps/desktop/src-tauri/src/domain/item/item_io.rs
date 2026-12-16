@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::domain::diagnostic_text::{mask_home_in_diagnostic_text, truncate_diagnostic_message};
 use crate::domain::library::{IMAGES_DIR, write_json_atomic};
 
-use super::{ITEM_DIR_EXT, ITEM_METADATA_FILE, ItemError, ItemMetadata};
+use super::{ITEM_DIR_EXT, ITEM_METADATA_FILE, ItemError, ItemListReport, ItemMetadata};
 
 /// `images/<id>.info`
 pub fn item_dir(library: &Path, id: &str) -> PathBuf {
@@ -48,13 +48,15 @@ pub(super) fn item_dirs(library: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(dirs)
 }
 
-/// Items in the library, newest first. Unreadable item directories are skipped.
-pub fn read_items(library: &Path) -> io::Result<Vec<ItemMetadata>> {
+/// Newest first. Only metadata is read; the original files are not checked.
+pub fn read_items_report(library: &Path) -> io::Result<ItemListReport> {
     let mut items = Vec::new();
+    let mut skipped_count = 0;
     for path in item_dirs(library)? {
         match read_item(&path) {
             Ok(item) => items.push(item),
             Err(e) => {
+                skipped_count += 1;
                 let id = path.file_stem().and_then(|s| s.to_str()).unwrap_or("?");
                 let payload = serde_json::json!({
                     "source": "domain",
@@ -72,7 +74,10 @@ pub fn read_items(library: &Path) -> io::Result<Vec<ItemMetadata>> {
         }
     }
     items.sort_by_key(|item| std::cmp::Reverse(item.created_at));
-    Ok(items)
+    Ok(ItemListReport {
+        items,
+        skipped_count,
+    })
 }
 
 fn checked_item_dir(library: &Path, id: &str) -> Result<PathBuf, ItemError> {

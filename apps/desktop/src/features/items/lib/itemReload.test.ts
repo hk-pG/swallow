@@ -1,4 +1,4 @@
-import type { ItemMetadata } from "@swallow/shared";
+import type { ItemListReport, ItemMetadata } from "@swallow/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createItemReload } from "./itemReload";
 
@@ -23,50 +23,49 @@ function item(id: string): ItemMetadata {
 }
 
 describe("createItemReload", () => {
-  it("clears items when no library is open", async () => {
+  const library = { name: "lib", path: "/lib" };
+  const empty = { items: [], skippedCount: 0 };
+  const partial = { items: [item("a")], skippedCount: 1 };
+
+  it("clears rows and warning when no library is open", async () => {
     const reload = createItemReload(vi.fn());
-    const setItems = vi.fn();
-    await reload(null, setItems);
-    expect(setItems).toHaveBeenCalledWith([]);
+    const publish = vi.fn();
+    await reload(null, publish);
+    expect(publish).toHaveBeenCalledWith(empty);
   });
 
-  it("clears stale rows when the library path changes, but not on same-path reload", async () => {
-    const listItems = vi.fn().mockResolvedValue([item("a")]);
-    const reload = createItemReload(listItems);
-    const setItems = vi.fn();
+  it("keeps the current report when refreshing, but resets it on reopen", async () => {
+    const reload = createItemReload(vi.fn().mockResolvedValue(partial));
+    const publish = vi.fn();
 
-    await reload("/lib", setItems);
-    expect(setItems).toHaveBeenCalledWith([]);
-    expect(setItems).toHaveBeenCalledWith([item("a")]);
-    setItems.mockClear();
+    await reload(library, publish);
+    expect(publish.mock.calls).toEqual([[empty], [partial]]);
+    publish.mockClear();
 
-    await reload("/lib", setItems);
-    expect(setItems).not.toHaveBeenCalledWith([]);
-    expect(setItems).toHaveBeenCalledWith([item("a")]);
+    await reload(library, publish);
+    expect(publish.mock.calls).toEqual([[partial]]);
+    publish.mockClear();
+
+    await reload({ ...library }, publish);
+    expect(publish.mock.calls).toEqual([[empty], [partial]]);
   });
 
-  it("drops a slower reload for a previous library", async () => {
-    let releaseSlow: (items: ItemMetadata[]) => void = () => {};
-    const slow = new Promise<ItemMetadata[]>((resolve) => {
+  it("drops stale rows and warning after a library switch", async () => {
+    let releaseSlow: (report: ItemListReport) => void = () => {};
+    const slow = new Promise<ItemListReport>((resolve) => {
       releaseSlow = resolve;
     });
-    const listItems = vi
-      .fn()
-      .mockImplementationOnce(() => slow)
-      .mockResolvedValueOnce([item("new")]);
-
+    const fresh = { items: [item("new")], skippedCount: 0 };
+    const listItems = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(fresh);
     const reload = createItemReload(listItems);
-    const setItems = vi.fn();
+    const publish = vi.fn();
 
-    const first = reload("/old", setItems);
-    const second = reload("/new", setItems);
-    await second;
-    releaseSlow([item("old")]);
+    const first = reload(library, publish);
+    await reload({ name: "new", path: "/new" }, publish);
+    expect(listItems).toHaveBeenLastCalledWith("/new");
+    releaseSlow(partial);
     await first;
 
-    // path-change clears for /old and /new, then only /new publishes
-    expect(setItems).toHaveBeenCalledWith([]);
-    expect(setItems).toHaveBeenCalledWith([item("new")]);
-    expect(setItems).not.toHaveBeenCalledWith([item("old")]);
+    expect(publish.mock.calls).toEqual([[empty], [empty], [fresh]]);
   });
 });

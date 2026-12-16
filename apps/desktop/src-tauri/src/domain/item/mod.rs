@@ -10,7 +10,7 @@ mod item_io;
 mod item_patch;
 mod item_trash;
 
-pub use item_io::{item_dir, item_file, load_item, read_item, read_items};
+pub use item_io::{item_dir, item_file, load_item, read_item, read_items_report};
 pub use item_patch::{edit_all_items, edit_items, update_item, update_items};
 pub use item_trash::{purge_items, set_items_deleted};
 
@@ -38,6 +38,18 @@ pub struct ItemMetadata {
     pub created_at: i64,
     pub modified_at: i64,
     pub is_deleted: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemListReport {
+    pub items: Vec<ItemMetadata>,
+    pub skipped_count: usize,
+}
+
+#[cfg(any(test, feature = "perf-bin"))]
+pub fn read_items(library: &std::path::Path) -> std::io::Result<Vec<ItemMetadata>> {
+    Ok(read_items_report(library)?.items)
 }
 
 /// Mirrors `ItemMetadataPatch` in `packages/shared/src/library.ts`.
@@ -204,31 +216,44 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn read_items_sorts_newest_first_and_skips_broken() {
+    fn read_items_sorts_newest_first_and_reports_unreadable_metadata_without_changes() {
         let library = tempfile::tempdir().unwrap();
         let mut old = sample_item("A", "old", "png");
         old.created_at = 1;
         let mut new = sample_item("B", "new", "png");
         new.created_at = 2;
-        write_item(library.path(), &old);
+        let valid = write_item(library.path(), &old).join(ITEM_METADATA_FILE);
+        let before = fs::read(&valid).unwrap();
         write_item(library.path(), &new);
         let broken = item_dir(library.path(), "C");
         fs::create_dir_all(&broken).unwrap();
         fs::write(broken.join(ITEM_METADATA_FILE), "{").unwrap();
         fs::create_dir_all(library.path().join(IMAGES_DIR).join("unrelated")).unwrap();
 
-        let ids: Vec<_> = read_items(library.path())
-            .unwrap()
-            .into_iter()
-            .map(|item| item.id)
-            .collect();
-        assert_eq!(ids, ["B", "A"]);
+        let missing = item_dir(library.path(), "D");
+        fs::create_dir_all(&missing).unwrap();
+
+        let report = read_items_report(library.path()).unwrap();
+        assert_eq!(report.items, [new, old]);
+        assert_eq!(report.skipped_count, 2);
+        assert_eq!(serde_json::to_value(&report).unwrap()["skippedCount"], 2);
+        assert_eq!(fs::read(valid).unwrap(), before);
+        assert_eq!(fs::read(broken.join(ITEM_METADATA_FILE)).unwrap(), b"{");
+        assert!(!missing.join(ITEM_METADATA_FILE).exists());
+
+        write_item(library.path(), &sample_item("C", "fixed", "jpg"));
+        write_item(library.path(), &sample_item("D", "restored", "png"));
+        let refreshed = read_items_report(library.path()).unwrap();
+        assert_eq!(refreshed.skipped_count, 0);
+        assert_eq!(refreshed.items.len(), 4);
     }
 
     #[test]
     fn read_items_without_images_dir_is_empty() {
         let library = tempfile::tempdir().unwrap();
-        assert!(read_items(library.path()).unwrap().is_empty());
+        let report = read_items_report(library.path()).unwrap();
+        assert!(report.items.is_empty());
+        assert_eq!(report.skipped_count, 0);
     }
 
     #[test]
