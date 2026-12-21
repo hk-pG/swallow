@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: pnpm install --frozen-lockfile
       # v1.0.0 — 浮動タグではなく commit SHA にピン留め（#94）
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -91,7 +91,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # TODO: add Apple code signing / notarization and Windows signing secrets.
       # v1.0.0 — 浮動タグではなく commit SHA にピン留め（#94）
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
