@@ -1,12 +1,5 @@
 export type ColorLabel =
-  | "gray"
-  | "red"
-  | "orange"
-  | "yellow"
-  | "green"
-  | "aqua"
-  | "blue"
-  | "purple";
+  "gray" | "red" | "orange" | "yellow" | "green" | "aqua" | "blue" | "purple";
 
 export const COLOR_LABELS = [
   "gray",

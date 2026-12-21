@@ -4,12 +4,7 @@ import { truncateDiagnosticMessage } from "./message";
 import type { DiagnosticLogFields } from "./types";
 
 export type PreviewFailureSource =
-  | "quick-look"
-  | "video-preview"
-  | "image-preview"
-  | "font-preview"
-  | "grid-thumb"
-  | "list-thumb";
+  "quick-look" | "video-preview" | "image-preview" | "font-preview" | "grid-thumb" | "list-thumb";
 
 export type LogPreviewFailureInput = {
   source: PreviewFailureSource;
